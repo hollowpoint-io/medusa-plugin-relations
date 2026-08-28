@@ -7,7 +7,10 @@ Authored by Billy Mahmood. Maintained by Hollowpoint. MIT licensed.
 ## Distribution
 
 This is a private Hollowpoint source package. It is not published to a public
-registry. Build the reviewed tarball from a pinned commit or tag:
+registry. Its manifest has `private: true`, and `prepublishOnly` exits non-zero;
+CI verifies that a normal `npm publish` command is rejected. Do not bypass the
+guard with `npm publish --ignore-scripts`. Build the reviewed local tarball from
+a pinned commit or tag:
 
     npm ci
     npm run leak-scan
@@ -20,10 +23,10 @@ Copy the resulting tarball into the target client's private repository, then
 install it from the backend. Keeping the artifact under `vendor/hollowpoint/`
 makes `npm ci` reproducible in that client's CI without exposing the source:
 
-    cp hollowpoint-io-medusa-plugin-relations-0.1.1.tgz \
+    cp hollowpoint-io-medusa-plugin-relations-0.1.2.tgz \
       <client-repo>/vendor/hollowpoint/
     cd <client-repo>/apps/backend
-    npm install ../../vendor/hollowpoint/hollowpoint-io-medusa-plugin-relations-0.1.1.tgz
+    npm install ../../vendor/hollowpoint/hollowpoint-io-medusa-plugin-relations-0.1.2.tgz
 
 Register the plugin:
 

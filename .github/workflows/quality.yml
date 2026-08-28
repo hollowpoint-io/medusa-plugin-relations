@@ -22,3 +22,9 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm pack --dry-run --ignore-scripts
+      - name: Verify registry publication is blocked
+        run: |
+          if npm publish --dry-run; then
+            echo "Expected npm publish to be blocked" >&2
+            exit 1
+          fi

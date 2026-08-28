@@ -1,6 +1,6 @@
 {
   "name": "@hollowpoint-io/medusa-plugin-relations",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Directed product relations and recommendation feeds for Medusa v2.",
   "author": "Billy Mahmood <https://hollowpoint.io>",
@@ -42,7 +42,7 @@
     "lint": "medusa lint",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand",
     "leak-scan": "bash scripts/leak-scan.sh",
-    "prepublishOnly": "medusa plugin:build"
+    "prepublishOnly": "node -e \"console.error('Registry publication is disabled for this private Hollowpoint package'); process.exit(1)\""
   },
   "devDependencies": {
     "@medusajs/admin-sdk": "2.19.0",
