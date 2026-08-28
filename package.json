@@ -1,6 +1,7 @@
 {
   "name": "@hollowpoint-io/medusa-plugin-relations",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "private": true,
   "description": "Directed product relations and recommendation feeds for Medusa v2.",
   "author": "Billy Mahmood <https://hollowpoint.io>",
   "license": "MIT",

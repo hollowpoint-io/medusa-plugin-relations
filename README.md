@@ -20,10 +20,10 @@ Copy the resulting tarball into the target client's private repository, then
 install it from the backend. Keeping the artifact under `vendor/hollowpoint/`
 makes `npm ci` reproducible in that client's CI without exposing the source:
 
-    cp hollowpoint-io-medusa-plugin-relations-0.1.0.tgz \
+    cp hollowpoint-io-medusa-plugin-relations-0.1.1.tgz \
       <client-repo>/vendor/hollowpoint/
     cd <client-repo>/apps/backend
-    npm install ../../vendor/hollowpoint/hollowpoint-io-medusa-plugin-relations-0.1.0.tgz
+    npm install ../../vendor/hollowpoint/hollowpoint-io-medusa-plugin-relations-0.1.1.tgz
 
 Register the plugin:
 
