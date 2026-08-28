@@ -4,11 +4,26 @@ Directed product relations and a curated recommendation feed for Medusa v2.
 
 Authored by Billy Mahmood. Maintained by Hollowpoint. MIT licensed.
 
-## Install
+## Distribution
 
-From the Medusa backend:
+This is a private Hollowpoint source package. It is not published to a public
+registry. Build the reviewed tarball from a pinned commit or tag:
 
-    npm install @hollowpoint-io/medusa-plugin-relations
+    npm ci
+    npm run leak-scan
+    npm run lint
+    npm test
+    npm run build
+    npm pack --ignore-scripts
+
+Copy the resulting tarball into the target client's private repository, then
+install it from the backend. Keeping the artifact under `vendor/hollowpoint/`
+makes `npm ci` reproducible in that client's CI without exposing the source:
+
+    cp hollowpoint-io-medusa-plugin-relations-0.1.0.tgz \
+      <client-repo>/vendor/hollowpoint/
+    cd <client-repo>/apps/backend
+    npm install ../../vendor/hollowpoint/hollowpoint-io-medusa-plugin-relations-0.1.0.tgz
 
 Register the plugin:
 
@@ -22,6 +37,9 @@ Apply its migration:
 
 Built and tested against Medusa 2.19. Supported range: Medusa 2.17 to 2.x and
 Node 20.19+ or 22.12+.
+
+Do not install a GitHub source archive. Medusa consumes the compiled
+`.medusa/server` payload included in the reviewed tarball.
 
 ## What you get
 
