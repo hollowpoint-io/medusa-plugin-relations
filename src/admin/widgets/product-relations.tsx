@@ -13,7 +13,9 @@ import {
 } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
+import { queryFailureMessage } from "../lib/query-error"
 import { sdk } from "../lib/sdk"
+import { canManageCatalog, useStaffAccess } from "../lib/staff-access"
 
 const RELATION_TYPES = [
   "complementary",
@@ -56,39 +58,51 @@ const ProductRelationsWidget = ({
   data: product,
 }: DetailWidgetProps<HttpTypes.AdminProduct>) => {
   const queryClient = useQueryClient()
+  const { data: staff } = useStaffAccess()
+  const writable = canManageCatalog(staff?.access)
   const [type, setType] = useState<RelationType>("complementary")
   const [pickerOpen, setPickerOpen] = useState(false)
   const [search, setSearch] = useState("")
+  const [offset, setOffset] = useState(0)
+  const limit = 20
   const queryKey = ["product-relations", product.id]
-  const { data, isLoading } = useQuery<RelationsResponse>({
+  const query = useQuery<RelationsResponse>({
     queryKey,
     queryFn: () =>
       sdk.client.fetch("/admin/products/" + product.id + "/relations"),
   })
-  const { data: productList, isLoading: productsLoading } = useQuery({
-    queryKey: ["product-relations-picker", search],
+  const productList = useQuery({
+    queryKey: ["product-relations-picker", search, offset, limit],
     queryFn: () => sdk.admin.product.list({
-      limit: 50,
-      q: search || undefined,
+      limit,
+      offset,
+      ...(/^prod_/.test(search.trim()) ? { id: [search.trim()] } : { q: search || undefined }),
       status: ["published", "draft", "proposed", "rejected"],
+      fields: "id,title,thumbnail,status,variants.sku",
     }),
     enabled: pickerOpen,
   })
 
-  const rows = data?.relations[type] ?? []
+  const rows = query.data?.relations[type] ?? []
   const save = useMutation({
     mutationFn: (targetIds: string[]) =>
       sdk.client.fetch("/admin/products/" + product.id + "/relations", {
         method: "POST",
-        body: { relation_type: type, target_ids: targetIds },
+        body: {
+          relation_type: type,
+          target_ids: targetIds,
+          expected_target_ids: rows.map((row) => row.target_product_id),
+        },
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey })
       setPickerOpen(false)
       toast.success("Product relations saved")
     },
-    onError: (error: unknown) =>
-      toast.error(error instanceof Error ? error.message : "Save failed"),
+    onError: (error: unknown) => {
+      queryClient.invalidateQueries({ queryKey })
+      toast.error(error instanceof Error ? error.message : "Save failed")
+    },
   })
 
   const addTarget = (targetId: string) => {
@@ -107,7 +121,7 @@ const ProductRelationsWidget = ({
   }
 
   const selectedIds = new Set(rows.map((row) => row.target_product_id))
-  const choices = (productList?.products ?? []).filter(
+  const choices = (productList.data?.products ?? []).filter(
     (candidate) =>
       candidate.id !== product.id && !selectedIds.has(candidate.id),
   )
@@ -121,13 +135,14 @@ const ProductRelationsWidget = ({
             Curated recommendation, exclusion, and replacement links.
           </Text>
         </div>
-        <Button
+        {writable && <Button
           size="small"
           variant="secondary"
+          disabled={query.isError || query.isPending || save.isPending}
           onClick={() => setPickerOpen(true)}
         >
           Add product
-        </Button>
+        </Button>}
       </div>
 
       <div className="flex flex-col gap-4 px-6 py-4">
@@ -147,10 +162,17 @@ const ProductRelationsWidget = ({
           </Select.Content>
         </Select>
 
-        {isLoading ? (
+        {query.isLoading ? (
           <Text size="small" className="text-ui-fg-subtle">
             Loading relations...
           </Text>
+        ) : query.isError ? (
+          <div className="flex flex-col gap-2">
+            <Text size="small">{queryFailureMessage(query.error)}</Text>
+            <Button size="small" variant="secondary" onClick={() => query.refetch()}>
+              Retry
+            </Button>
+          </div>
         ) : rows.length ? (
           <div className="flex flex-col gap-2">
             {rows.map((row) => (
@@ -171,14 +193,14 @@ const ProductRelationsWidget = ({
                     )}
                   </div>
                 </div>
-                <Button
+                {writable && <Button
                   size="small"
                   variant="secondary"
                   disabled={save.isPending}
                   onClick={() => removeTarget(row.target_product_id)}
                 >
                   Remove
-                </Button>
+                </Button>}
               </div>
             ))}
           </div>
@@ -201,18 +223,28 @@ const ProductRelationsWidget = ({
               <div className="flex flex-col gap-1">
                 <Heading level="h1">Add {TYPE_LABELS[type]}</Heading>
                 <Text size="small" className="text-ui-fg-subtle">
-                  Search the product catalog and select one target.
+                  Search the product catalog. Selection is kept if you change page.
                 </Text>
               </div>
               <Input
-                placeholder="Search products"
+                placeholder="Search products or paste an id"
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value)
+                  setOffset(0)
+                }}
               />
-              {productsLoading ? (
+              {productList.isLoading ? (
                 <Text size="small" className="text-ui-fg-subtle">
                   Loading products...
                 </Text>
+              ) : productList.isError ? (
+                <div className="flex flex-col gap-2">
+                  <Text size="small">{queryFailureMessage(productList.error)}</Text>
+                  <Button size="small" variant="secondary" onClick={() => productList.refetch()}>
+                    Retry
+                  </Button>
+                </div>
               ) : (
                 <div className="flex flex-col gap-2">
                   {choices.map((choice) => (
@@ -224,7 +256,14 @@ const ProductRelationsWidget = ({
                       disabled={save.isPending}
                       onClick={() => addTarget(choice.id)}
                     >
-                      {choice.title}
+                      {choice.thumbnail && <img src={choice.thumbnail} alt="" className="h-10 w-10 shrink-0 rounded object-cover" />}
+                      <span className="flex flex-col text-left">
+                        <Text size="small" weight="plus">{choice.title}</Text>
+                        <Text size="xsmall" className="text-ui-fg-subtle">
+                          {choice.status}
+                          {choice.variants?.[0]?.sku ? ` · ${choice.variants[0].sku}` : ""}
+                        </Text>
+                      </span>
                     </Button>
                   ))}
                   {!choices.length && (
@@ -234,6 +273,29 @@ const ProductRelationsWidget = ({
                   )}
                 </div>
               )}
+              <div className="flex items-center justify-between">
+                <Text size="small" className="text-ui-fg-subtle">
+                  {productList.data?.count ?? 0} products
+                </Text>
+                <div className="flex gap-2">
+                  <Button
+                    size="small"
+                    variant="secondary"
+                    disabled={offset === 0}
+                    onClick={() => setOffset(Math.max(0, offset - limit))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="secondary"
+                    disabled={offset + limit >= (productList.data?.count ?? 0)}
+                    onClick={() => setOffset(offset + limit)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
             </div>
           </FocusModal.Body>
         </FocusModal.Content>
@@ -244,6 +306,7 @@ const ProductRelationsWidget = ({
 
 export const config = defineWidgetConfig({
   zone: "product.details.after",
+  id: "hollowpoint-relations:product-relations",
 })
 
 export default ProductRelationsWidget

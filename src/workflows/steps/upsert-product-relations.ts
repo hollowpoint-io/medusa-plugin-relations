@@ -1,5 +1,6 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
+import { assertExpectedTargetIds } from "../../lib/relation-preimage"
 import { normalizeRelationGroup } from "../../lib/relation-input"
 import { RELATIONS_MODULE } from "../../modules/relations"
 import type RelationsModuleService from "../../modules/relations/service"
@@ -14,6 +15,7 @@ export const upsertProductRelationsStep = createStep(
   "upsert-product-relations",
   async (input: { groups: RelationGroupInput[] }, { container }) => {
     const service = container.resolve<RelationsModuleService>(RELATIONS_MODULE)
+    return service.withWriteLock(async (context) => {
     const snapshot: Snapshot = { createdIds: [], previousRows: [] }
     const report = {
       groups: input.groups.length,
@@ -42,7 +44,12 @@ export const upsertProductRelationsStep = createStep(
           source_product_id: group.source_product_id,
           relation_type: group.relation_type,
         },
-        { take: 1000 },
+        { take: 1000, order: { position: "ASC", target_product_id: "ASC" } },
+        context,
+      )
+      assertExpectedTargetIds(
+        existing.map((row) => row.target_product_id),
+        rawGroup.expected_target_ids,
       )
       const existingByTarget = new Map(
         existing.map((row) => [row.target_product_id, row]),
@@ -61,7 +68,7 @@ export const upsertProductRelationsStep = createStep(
 
       if (stale.length) {
         snapshot.previousRows.push(...stale)
-        await service.deleteProductRelations(stale.map((row) => row.id))
+        await service.deleteProductRelations(stale.map((row) => row.id), context)
       }
       if (reposition.length) {
         snapshot.previousRows.push(...reposition)
@@ -70,6 +77,7 @@ export const upsertProductRelationsStep = createStep(
             id: row.id,
             position: desired.get(row.target_product_id)!,
           })),
+          context,
         )
       }
       if (missing.length) {
@@ -81,6 +89,7 @@ export const upsertProductRelationsStep = createStep(
             position,
             source: group.source ?? "manual",
           })),
+          context,
         )
         snapshot.createdIds.push(...created.map((row) => row.id))
       }
@@ -92,6 +101,7 @@ export const upsertProductRelationsStep = createStep(
     }
 
     return new StepResponse(report, snapshot)
+    })
   },
   async (snapshot, { container }) => {
     if (!snapshot) return

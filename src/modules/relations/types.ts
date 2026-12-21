@@ -18,4 +18,5 @@ export type RelationGroupInput = {
   relation_type: RelationType
   targets: RelationTarget[]
   source?: "import" | "manual"
+  expected_target_ids?: string[]
 }

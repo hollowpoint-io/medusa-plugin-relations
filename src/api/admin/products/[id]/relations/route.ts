@@ -90,6 +90,7 @@ export async function POST(
           position,
         })),
         source: "manual",
+        expected_target_ids: body.expected_target_ids,
       }],
     },
   })

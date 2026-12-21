@@ -12,6 +12,7 @@ export const RelationTypeSchema = z.enum(RELATION_TYPES)
 export const SetProductRelationsSchema = z.object({
   relation_type: RelationTypeSchema,
   target_ids: z.array(z.string().trim().min(1)).max(1000),
+  expected_target_ids: z.array(z.string().trim().min(1)).max(1000).optional(),
 })
 export type SetProductRelationsBody = z.infer<
   typeof SetProductRelationsSchema
