@@ -12,17 +12,18 @@ export const deleteProductRelationsStep = createStep(
   "delete-product-relations",
   async (input: DeleteProductRelationsInput, { container }) => {
     const service = container.resolve<RelationsModuleService>(RELATIONS_MODULE)
-    return service.withWriteLock(async (context) => {
-    const filters: Record<string, unknown> = {
-      source_product_id: input.source_product_id,
-    }
-    if (input.relation_type) filters.relation_type = input.relation_type
-    const rows = await service.listProductRelations(filters, { take: 5000 }, context)
-    if (rows.length) {
-      await service.deleteProductRelations(rows.map((row) => row.id), context)
-    }
-    return new StepResponse({ deleted: rows.length }, rows)
+    const rows = await service.withWriteLock(async (context) => {
+      const filters: Record<string, unknown> = {
+        source_product_id: input.source_product_id,
+      }
+      if (input.relation_type) filters.relation_type = input.relation_type
+      const found = await service.listProductRelations(filters, { take: 5000 }, context)
+      if (found.length) {
+        await service.deleteProductRelations(found.map((row) => row.id), context)
+      }
+      return found
     })
+    return new StepResponse({ deleted: rows.length }, rows)
   },
   async (rows, { container }) => {
     if (!rows?.length) return

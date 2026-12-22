@@ -15,7 +15,7 @@ export const upsertProductRelationsStep = createStep(
   "upsert-product-relations",
   async (input: { groups: RelationGroupInput[] }, { container }) => {
     const service = container.resolve<RelationsModuleService>(RELATIONS_MODULE)
-    return service.withWriteLock(async (context) => {
+    const { report, snapshot } = await service.withWriteLock(async (context) => {
     const snapshot: Snapshot = { createdIds: [], previousRows: [] }
     const report = {
       groups: input.groups.length,
@@ -100,8 +100,9 @@ export const upsertProductRelationsStep = createStep(
       report.unchanged += existing.length - stale.length - reposition.length
     }
 
-    return new StepResponse(report, snapshot)
+    return { report, snapshot }
     })
+    return new StepResponse(report, snapshot)
   },
   async (snapshot, { container }) => {
     if (!snapshot) return
