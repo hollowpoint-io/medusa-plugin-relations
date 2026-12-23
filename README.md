@@ -27,6 +27,27 @@ npx medusa db:migrate
 
 Built and tested against Medusa `>=2.17 <3`.
 
+### Medusa Admin Vite Dedupe (npm 10+)
+
+If your Medusa host uses npm 10+ and Admin plugin pages throw `No QueryClient set`, add `resolve.dedupe` under `admin.vite` in `medusa-config.ts` so Vite shares `@medusajs/dashboard`'s single React Query context:
+
+```ts
+admin: {
+  vite: () => ({
+    resolve: {
+      dedupe: [
+        "react",
+        "react-dom",
+        "react-router",
+        "react-router-dom",
+        "@tanstack/react-query",
+        "@tanstack/query-core",
+      ],
+    },
+  }),
+},
+```
+
 ## What you get
 
 - **Product detail Admin widget** — manage `complementary`, `cross_sell`, `related`, `banned` (always excluded from feeds), and `newer_version` (discontinued → successor replacement!) directly on each product
